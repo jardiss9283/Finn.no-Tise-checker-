@@ -1,7 +1,7 @@
 "use client";
 
 import { motion, type Variants } from "framer-motion";
-import { Check, AlertTriangle, MapPin, ExternalLink } from "lucide-react";
+import { Check, AlertTriangle, MapPin, ExternalLink, Lock } from "lucide-react";
 import { VERDICTS, type AnalysisResult, type Listing, type Verdict } from "@/lib/types";
 import { isAllowedHost } from "@/lib/validate";
 
@@ -31,7 +31,17 @@ function safeSourceLink(url?: string): string | null {
   }
 }
 
-export default function ResultCard({ result, listing }: { result: AnalysisResult; listing: Listing | null }) {
+export default function ResultCard({
+  result,
+  listing,
+  isLocked = false,
+  onUpgrade,
+}: {
+  result: AnalysisResult;
+  listing: Listing | null;
+  isLocked?: boolean;
+  onUpgrade?: () => void;
+}) {
   const style = STYLE[result.verdict];
   const activeIndex = VERDICTS.indexOf(result.verdict);
   const link = listing?.source === "example" ? null : safeSourceLink(listing?.url);
@@ -111,43 +121,73 @@ export default function ResultCard({ result, listing }: { result: AnalysisResult
           </div>
         </motion.section>
 
-        <motion.div variants={item} className="grid gap-4 sm:grid-cols-2">
-          <section className="rounded-2xl border border-line p-4">
-            <h3 className="mb-3 text-sm font-semibold">Positivt</h3>
-            {result.pros.length ? (
-              <ul className="space-y-2.5">
-                {result.pros.map((p, i) => (
-                  <li key={i} className="flex gap-2.5 text-sm leading-relaxed">
-                    <Check size={16} className="mt-0.5 flex-none text-signal-green" aria-hidden />
-                    <span>{p}</span>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="text-sm text-muted">Ingenting spesielt å trekke frem.</p>
-            )}
-          </section>
-          <section className="rounded-2xl border border-line p-4">
-            <h3 className="mb-3 text-sm font-semibold">Ulemper og varsellamper</h3>
-            {result.cons_or_red_flags.length ? (
-              <ul className="space-y-2.5">
-                {result.cons_or_red_flags.map((c, i) => (
-                  <li key={i} className="flex gap-2.5 text-sm leading-relaxed">
-                    <AlertTriangle size={16} className="mt-0.5 flex-none text-signal-yellow" aria-hidden />
-                    <span>{c}</span>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="text-sm text-muted">Ingen tydelige varsellamper funnet.</p>
-            )}
-          </section>
-        </motion.div>
+        {/* Låsbart område: Positivt, Ulemper og Begrunnelse */}
+        <div className="relative">
+          <div className={`space-y-7 ${isLocked ? "select-none pointer-events-none blur-md opacity-50" : ""}`}>
+            <motion.div variants={item} className="grid gap-4 sm:grid-cols-2">
+              <section className="rounded-2xl border border-line p-4">
+                <h3 className="mb-3 text-sm font-semibold">Positivt</h3>
+                {result.pros.length ? (
+                  <ul className="space-y-2.5">
+                    {result.pros.map((p, i) => (
+                      <li key={i} className="flex gap-2.5 text-sm leading-relaxed">
+                        <Check size={16} className="mt-0.5 flex-none text-signal-green" aria-hidden />
+                        <span>{p}</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-sm text-muted">Ingenting spesielt å trekke frem.</p>
+                )}
+              </section>
+              <section className="rounded-2xl border border-line p-4">
+                <h3 className="mb-3 text-sm font-semibold">Ulemper og varsellamper</h3>
+                {result.cons_or_red_flags.length ? (
+                  <ul className="space-y-2.5">
+                    {result.cons_or_red_flags.map((c, i) => (
+                      <li key={i} className="flex gap-2.5 text-sm leading-relaxed">
+                        <AlertTriangle size={16} className="mt-0.5 flex-none text-signal-yellow" aria-hidden />
+                        <span>{c}</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-sm text-muted">Ingen tydelige varsellamper funnet.</p>
+                )}
+              </section>
+            </motion.div>
 
-        <motion.section variants={item}>
-          <h3 className="mb-2 text-sm font-semibold text-muted">Begrunnelse</h3>
-          <p className="max-w-prose text-base leading-relaxed">{result.reasoning}</p>
-        </motion.section>
+            <motion.section variants={item}>
+              <h3 className="mb-2 text-sm font-semibold text-muted">Begrunnelse</h3>
+              <p className="max-w-prose text-base leading-relaxed">{result.reasoning}</p>
+            </motion.section>
+          </div>
+
+          {isLocked && (
+            <motion.div
+              initial={{ opacity: 0, scale: 0.96 }}
+              animate={{ opacity: 1, scale: 1 }}
+              className="absolute inset-0 flex items-center justify-center rounded-2xl bg-surface/65 p-4 backdrop-blur-[2px]"
+            >
+              <div className="max-w-sm rounded-2xl border border-line bg-surface p-6 text-center shadow-lg">
+                <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-full bg-accent/10 text-accent">
+                  <Lock size={18} aria-hidden />
+                </div>
+                <h3 className="text-base font-semibold text-ink">Du har brukt opp gratissøket ditt</h3>
+                <p className="mt-1.5 text-sm leading-relaxed text-muted">
+                  Lås opp alle positive poeng, varsellamper og full begrunnelse for ubegrensede annonser.
+                </p>
+                <button
+                  type="button"
+                  onClick={onUpgrade}
+                  className="mt-4 w-full rounded-xl bg-ink px-4 py-2.5 text-sm font-medium text-surface transition-opacity hover:opacity-90"
+                >
+                  Lås opp for 50 kr/mnd
+                </button>
+              </div>
+            </motion.div>
+          )}
+        </div>
 
         <motion.p variants={item} className="border-t border-line pt-4 text-xs text-muted">
           AI-vurdering basert på annonseteksten. Sjekk alltid varen selv, og bruk trygg betaling.

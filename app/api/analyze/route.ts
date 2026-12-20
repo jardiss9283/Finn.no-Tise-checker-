@@ -166,6 +166,7 @@ export async function POST(req: Request) {
         errBody = null;
       }
       const msg = errBody?.error?.message ?? "";
+
       if (res.status === 401 || res.status === 403 || /API key not valid|API_KEY_INVALID/i.test(msg)) {
         return fail(502, "API_AUTH", "Google avviste API-nøkkelen. Sjekk GEMINI_API_KEY.");
       }

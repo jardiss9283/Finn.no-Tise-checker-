@@ -12,6 +12,7 @@ import type { AnalysisResult, ApiError, ApiResponse, Listing } from "@/lib/types
 type Phase = "idle" | "loading" | "result" | "error";
 
 const MANUAL_ELIGIBLE: ApiError["code"][] = ["BLOCKED", "INSUFFICIENT_CONTENT", "FETCH_FAILED", "TIMEOUT"];
+const FREE_SEARCH_KEY = "kjopsjekk_free_used";
 
 async function postJson<T>(path: string, body: unknown): Promise<ApiResponse<T>> {
   try {
@@ -40,9 +41,25 @@ export default function AnalyzerApp() {
   const [manualText, setManualText] = useState("");
   const [listing, setListing] = useState<Listing | null>(null);
   const [result, setResult] = useState<AnalysisResult | null>(null);
+  const [isLocked, setIsLocked] = useState(false);
   const runId = useRef(0);
 
   const loading = phase === "loading";
+
+  function applyFreeLimit(): boolean {
+    if (typeof window === "undefined") return false;
+    const alreadyUsed = window.localStorage.getItem(FREE_SEARCH_KEY) === "true";
+    if (!alreadyUsed) {
+      window.localStorage.setItem(FREE_SEARCH_KEY, "true");
+      return false;
+    }
+    return true;
+  }
+
+  function handleUpgrade() {
+    // Midlertidig i Fase 1 – erstattes med Stripe Checkout i Fase 4
+    alert("Betaling med Stripe (50 kr/mnd) kobles på i Fase 4!");
+  }
 
   function validateUrl(value: string): boolean {
     if (!value.trim()) {
@@ -62,6 +79,7 @@ export default function AnalyzerApp() {
     setPhase("loading");
     setError(null);
     setResult(null);
+    setIsLocked(false);
     return id;
   }
 
@@ -87,6 +105,7 @@ export default function AnalyzerApp() {
 
     setListing(fetched.data);
     setResult(analysed.data);
+    setIsLocked(applyFreeLimit());
     setPhase("result");
   }
 
@@ -103,6 +122,7 @@ export default function AnalyzerApp() {
     if (id !== runId.current) return;
     if (!analysed.ok) return fail(analysed.error);
     setResult(analysed.data);
+    setIsLocked(applyFreeLimit());
     setPhase("result");
   }
 
@@ -116,6 +136,7 @@ export default function AnalyzerApp() {
     if (id !== runId.current) return;
     setListing(MOCK_LISTING);
     setResult(MOCK_RESULT);
+    setIsLocked(false);
     setPhase("result");
   }
 
@@ -129,6 +150,7 @@ export default function AnalyzerApp() {
     setManualText("");
     setUrl("");
     setUrlError(null);
+    setIsLocked(false);
   }
 
   return (
@@ -283,7 +305,12 @@ export default function AnalyzerApp() {
 
             {phase === "result" && result && (
               <motion.div key="result" exit={{ opacity: 0 }}>
-                <ResultCard result={result} listing={listing} />
+                <ResultCard
+                  result={result}
+                  listing={listing}
+                  isLocked={isLocked}
+                  onUpgrade={handleUpgrade}
+                />
                 <div className="mt-5 text-center">
                   <button
                     type="button"
